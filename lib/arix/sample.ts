@@ -4,7 +4,51 @@
  * - SAMPLE_INTERVIEW_TEXT: 인터뷰 파일이 없을 때 붙여넣어 볼 수 있는 예시 원문
  * - SAMPLE_ANALYSIS: LLM(API 키) 없이도 전체 흐름을 시연할 수 있는 분석 결과
  */
-import type { InterviewAnalysis } from "./types"
+import type { InterviewAnalysis, InterviewSessionMeta } from "./types"
+
+/** 데모용 인터뷰 갑지 (부서별 인터뷰 대상자·일시) */
+export const SAMPLE_SESSIONS: InterviewSessionMeta[] = [
+  {
+    id: "smpl-sales",
+    department: "영업관리",
+    interviewees: "김OO 팀장, 정OO 대리",
+    date: "2026-02-25 10:00",
+    method: "대면",
+    text:
+      "- 고객사마다 PO를 이메일로 보내는데 첨부파일 형식이 전부 달라서, 매번 수작업으로 엑셀에 옮겨 정리합니다. 정리에만 하루 1~2시간씩 쓰고, 옮기다가 수량이나 단가를 잘못 입력한 적도 있습니다.\n- Invoice, 출하증 같은 서류는 ERP에서 안 나와서 엑셀 양식에 직접 만들어요. 오타나 누락이 생기면 고객사에서 컴플레인이 옵니다.\n- 수출신고필증, B/L 같은 외부 서류도 사람이 일일이 보고 정리하는데, 이 데이터가 어디에도 쌓이지 않아서 나중에 찾으려면 메일함을 뒤져야 합니다.\n- SCM에 전달하는 forecast는 엑셀로 만들어서 메일로 보내는데, 고객 주문이 바뀌면 처음부터 다시 수작업으로 반영합니다.\n- 수주·출하·백로그 분석은 필요할 때마다 과거 엑셀을 모아서 만드는데, 사실상 담당자 경험에 의존하고 있습니다. 정기 보고서 자동화가 절실합니다.",
+    fileNames: [],
+  },
+  {
+    id: "smpl-scm",
+    department: "SCM",
+    interviewees: "허OO 수석",
+    date: "2026-02-25 13:30",
+    method: "대면",
+    text:
+      "- DHL B/L 생성은 작년에 자동화해서 연 640건 기준 213시간 걸리던 게 5시간 수준으로 줄었습니다. 이런 걸 다른 물류 업무로도 확산하고 싶습니다.\n- 생산계획이 PDF로 와서, 시스템에 다시 입력해야 합니다. 재고·출하·매출 현황이 실시간으로 연동되지 않아 현황 파악에 시간이 걸립니다.\n- ERP 입력이 지연되는 경우가 많아 데이터 정확성과 시의성에 한계가 있습니다.\n- 물류비, 배송시간, 지연 여부 같은 데이터를 쌓아서 견적이나 리스크 관리에 쓰고 싶은데 지금은 데이터가 흩어져 있습니다.",
+    fileNames: [],
+  },
+  {
+    id: "smpl-legal",
+    department: "법무",
+    interviewees: "이OO 매니저",
+    date: "2026-02-25 15:00",
+    method: "화상",
+    text:
+      "- 계약서가 많아지면서 검토가 밀립니다. 계약서에서 핵심 조항이나 독소조항을 추출해 정리하는 작업에 시간이 많이 들고, 사람이 하다 보니 놓치는 경우가 걱정됩니다.\n- 계약 이행 내역(권리·의무, 기한)을 엑셀로 관리하는데 주기적 리마인드가 안 돼서 기한을 놓칠 뻔한 적이 있습니다.\n- 산업 특성상 보안이 중요한데, 외부로 나가는 이메일에 대한 모니터링 체계가 없어 기밀 유출이나 소송 리스크가 우려됩니다.",
+    fileNames: [],
+  },
+  {
+    id: "smpl-acct",
+    department: "회계",
+    interviewees: "박OO 과장",
+    date: "2026-02-25 16:30",
+    method: "대면",
+    text:
+      "- 증빙을 보고 전표를 수기로 만드는 작업이 반복적으로 많습니다. 결산 때 분개 생성에 시간이 많이 걸립니다.\n- 리스, 급여처럼 복잡한 회계처리는 담당자 한 명에게 의존하고 있어서 리스크가 있습니다.\n- 계약서·문서에서 데이터를 뽑아 전표를 만드는 과정에서 휴먼 에러가 발생할 수 있습니다.",
+    fileNames: [],
+  },
+]
 
 export const SAMPLE_INTERVIEW_TEXT = `[현업 인터뷰 기록 — 2026.02.25]
 
@@ -37,6 +81,9 @@ export const SAMPLE_ANALYSIS: InterviewAnalysis = {
   departments: [
     {
       name: "영업관리",
+      interviewees: "김OO 팀장, 정OO 대리",
+      interviewDate: "2026-02-25 10:00",
+      method: "대면",
       summary:
         "PO 접수·서류 생성·forecast 전달이 모두 수작업 중심으로, 휴먼 에러 리스크와 업무 부담이 크며 분석·의사결정이 경험에 의존.",
       processes: [
@@ -118,6 +165,9 @@ export const SAMPLE_ANALYSIS: InterviewAnalysis = {
     },
     {
       name: "SCM",
+      interviewees: "허OO 수석",
+      interviewDate: "2026-02-25 13:30",
+      method: "대면",
       summary:
         "B/L 자동화로 검증된 성과(연 213시간→5시간)를 확보했으나, 생산계획 PDF 재입력·시스템 단절로 실시간 현황 파악이 어려움. 자동화 확산의 출발점.",
       processes: [
@@ -169,6 +219,9 @@ export const SAMPLE_ANALYSIS: InterviewAnalysis = {
     },
     {
       name: "법무",
+      interviewees: "이OO 매니저",
+      interviewDate: "2026-02-25 15:00",
+      method: "화상",
       summary:
         "계약 검토·이행 관리가 수작업이며 외부 이메일 모니터링 부재로 기밀 유출·소송 리스크에 노출.",
       processes: [
@@ -218,6 +271,9 @@ export const SAMPLE_ANALYSIS: InterviewAnalysis = {
     },
     {
       name: "회계",
+      interviewees: "박OO 과장",
+      interviewDate: "2026-02-25 16:30",
+      method: "대면",
       summary:
         "증빙 기반 전표 생성이 수작업 반복 업무이며, 리스 등 복잡한 회계처리가 특정 담당자에게 의존.",
       processes: [

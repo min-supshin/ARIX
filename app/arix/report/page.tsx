@@ -103,10 +103,13 @@ export default function ReportPage() {
 
   const painRows = useMemo(() => {
     if (!interview) return []
-    const rows: { dept: string; proc: string; pp: PainPoint }[] = []
-    for (const d of interview.departments)
-      for (const p of d.processes)
-        for (const pp of p.painPoints) rows.push({ dept: d.name, proc: p.name, pp })
+    const rows: { dept: string; proc: string; pp: PainPoint; href: string }[] = []
+    interview.departments.forEach((d, di) =>
+      d.processes.forEach((p, pi) => {
+        for (const pp of p.painPoints)
+          rows.push({ dept: d.name, proc: p.name, pp, href: `/arix/interview/process/${di}-${pi}` })
+      }),
+    )
     return rows
   }, [interview])
 
@@ -305,10 +308,14 @@ export default function ReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {painRows.map(({ dept, proc, pp }) => (
+                  {painRows.map(({ dept, proc, pp, href }) => (
                     <tr key={pp.id} className="border-b border-border/60 align-top">
                       <td className="py-2.5 pr-3 font-medium">{dept}</td>
-                      <td className="py-2.5 pr-3 text-muted-foreground">{proc}</td>
+                      <td className="py-2.5 pr-3">
+                        <Link href={href} className="text-primary hover:underline">
+                          {proc}
+                        </Link>
+                      </td>
                       <td className="py-2.5 pr-3">
                         <div className="font-medium">{pp.title}</div>
                         <div className="text-xs text-muted-foreground">{pp.detail}</div>

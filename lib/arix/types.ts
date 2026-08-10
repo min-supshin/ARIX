@@ -74,7 +74,24 @@ export interface AssessmentResult {
   totalCount: number
 }
 
-/** ─── 인터뷰 Pain Point 분석 ─── */
+/** ─── 인터뷰 Pain Point 청취 ─── */
+
+/** 인터뷰 갑지(개요) 항목 — 부서별 인터뷰 등록 정보 */
+export interface InterviewSessionMeta {
+  id: string
+  /** 인터뷰 대상 부서 */
+  department: string
+  /** 인터뷰 대상자 (예: "김OO 팀장, 박OO 과장") */
+  interviewees: string
+  /** 인터뷰 일시 (예: 2026-02-25 14:00) */
+  date: string
+  /** 인터뷰 방식 */
+  method: "대면" | "화상" | "서면" | "전화"
+  /** 붙여넣은 인터뷰 내용 (파일은 브라우저 저장이 불가하므로 텍스트만 보존) */
+  text: string
+  /** 업로드된 파일명 목록 (표시용) */
+  fileNames: string[]
+}
 
 export interface PainPoint {
   id: string
@@ -104,6 +121,12 @@ export interface DepartmentAnalysis {
   name: string
   summary: string
   processes: ProcessAnalysis[]
+  /** 인터뷰 대상자 (갑지 정보) */
+  interviewees?: string
+  /** 인터뷰 일시 (갑지 정보) */
+  interviewDate?: string
+  /** 인터뷰 방식 (갑지 정보) */
+  method?: string
 }
 
 export interface InterviewAnalysis {

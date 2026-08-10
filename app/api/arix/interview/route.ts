@@ -1,14 +1,19 @@
 /**
- * ARIX — 현업 인터뷰 Pain Point 분석 API
+ * ARIX — 현업 인터뷰 Pain Point 청취·분석 API
  *
- * 인터뷰 파일(txt/md/docx/pdf) 또는 붙여넣은 원문을 받아
- * Claude가 부서별·프로세스별 Pain Point를 추출하고
+ * 부서별 인터뷰 갑지(대상자·일시·방식)와 함께 인터뷰 자료(txt/md/docx/pdf 또는
+ * 붙여넣은 원문)를 받아, Claude가 부서별·프로세스별 Pain Point를 추출하고
  * 솔루션 카탈로그에 매칭한 구조화 결과(InterviewAnalysis)를 반환한다.
+ *
+ * FormData 형식:
+ * - sessions: InterviewSessionMeta[] JSON (부서·대상자·일시·방식·붙여넣은 텍스트)
+ * - files_<sessionId>: 해당 세션의 첨부 파일(복수 가능)
+ * - (하위 호환) text / files: 세션 미지정 자료
  */
 import Anthropic from "@anthropic-ai/sdk"
 import mammoth from "mammoth"
 import { catalogForPrompt, SOLUTIONS } from "@/lib/arix/solutions"
-import type { InterviewAnalysis } from "@/lib/arix/types"
+import type { InterviewAnalysis, InterviewSessionMeta } from "@/lib/arix/types"
 
 export const runtime = "nodejs"
 export const maxDuration = 120
@@ -52,7 +57,10 @@ const ANALYSIS_FORMAT = {
         items: {
           type: "object",
           properties: {
-            name: { type: "string", description: "부서명 (예: 영업관리, SCM, 회계, 법무)" },
+            name: { type: "string", description: "부서명 (예: 영업관리, SCM, 회계, 법무). 갑지에 부서명이 주어졌으면 그대로 사용" },
+            interviewees: { type: "string", description: "인터뷰 대상자 (갑지 정보 그대로. 없으면 인터뷰 원문에서 파악, 그래도 없으면 빈 문자열)" },
+            interviewDate: { type: "string", description: "인터뷰 일시 (갑지 정보 그대로. 없으면 빈 문자열)" },
+            method: { type: "string", description: "인터뷰 방식 (대면/화상/서면/전화. 갑지 정보 그대로. 없으면 빈 문자열)" },
             summary: { type: "string", description: "부서 현황 요약 1~2문장" },
             processes: {
               type: "array",
@@ -68,7 +76,7 @@ const ANALYSIS_FORMAT = {
               },
             },
           },
-          required: ["name", "summary", "processes"],
+          required: ["name", "interviewees", "interviewDate", "method", "summary", "processes"],
           additionalProperties: false,
         },
       },
@@ -106,6 +114,11 @@ async function parseFile(file: File): Promise<ParsedDoc> {
   return { name, kind: "text", text: buf.toString("utf-8") }
 }
 
+interface SessionDocs {
+  meta: Partial<InterviewSessionMeta>
+  docs: ParsedDoc[]
+}
+
 export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return Response.json(
@@ -118,21 +131,42 @@ export async function POST(req: Request) {
     )
   }
 
-  let docs: ParsedDoc[] = []
+  const sessions: SessionDocs[] = []
   try {
     const form = await req.formData()
-    const pasted = form.get("text")
-    if (typeof pasted === "string" && pasted.trim()) {
-      docs.push({ name: "붙여넣은 인터뷰 내용", kind: "text", text: pasted.trim() })
-    }
-    for (const entry of form.getAll("files")) {
-      if (entry instanceof File && entry.size > 0) {
-        if (entry.size > 15 * 1024 * 1024) {
-          return Response.json({ error: "file_too_large", message: `${entry.name}: 15MB 이하 파일만 업로드할 수 있습니다.` }, { status: 400 })
+
+    // 갑지(세션) 기반 입력
+    const rawSessions = form.get("sessions")
+    if (typeof rawSessions === "string" && rawSessions.trim()) {
+      const metas = JSON.parse(rawSessions) as InterviewSessionMeta[]
+      for (const meta of metas) {
+        const docs: ParsedDoc[] = []
+        if (meta.text?.trim()) docs.push({ name: "인터뷰 기록", kind: "text", text: meta.text.trim() })
+        for (const entry of form.getAll(`files_${meta.id}`)) {
+          if (entry instanceof File && entry.size > 0) {
+            if (entry.size > 15 * 1024 * 1024) {
+              return Response.json(
+                { error: "file_too_large", message: `${entry.name}: 15MB 이하 파일만 업로드할 수 있습니다.` },
+                { status: 400 },
+              )
+            }
+            docs.push(await parseFile(entry))
+          }
         }
-        docs.push(await parseFile(entry))
+        sessions.push({ meta, docs })
       }
     }
+
+    // 하위 호환: 세션 없이 text/files만 온 경우
+    const pasted = form.get("text")
+    const looseDocs: ParsedDoc[] = []
+    if (typeof pasted === "string" && pasted.trim()) {
+      looseDocs.push({ name: "붙여넣은 인터뷰 내용", kind: "text", text: pasted.trim() })
+    }
+    for (const entry of form.getAll("files")) {
+      if (entry instanceof File && entry.size > 0) looseDocs.push(await parseFile(entry))
+    }
+    if (looseDocs.length) sessions.push({ meta: {}, docs: looseDocs })
   } catch (e) {
     return Response.json(
       { error: "parse_failed", message: `파일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}` },
@@ -140,9 +174,14 @@ export async function POST(req: Request) {
     )
   }
 
-  docs = docs.filter((d) => d.kind === "pdf" || (d.text && d.text.trim().length > 0))
-  if (!docs.length) {
-    return Response.json({ error: "empty", message: "분석할 인터뷰 내용이 없습니다. 파일을 업로드하거나 내용을 붙여넣어 주세요." }, { status: 400 })
+  const withContent = sessions.filter((s) =>
+    s.docs.some((d) => d.kind === "pdf" || (d.text && d.text.trim().length > 0)),
+  )
+  if (!withContent.length) {
+    return Response.json(
+      { error: "empty", message: "분석할 인터뷰 자료가 없습니다. 각 인터뷰에 파일을 업로드하거나 내용을 붙여넣어 주세요." },
+      { status: 400 },
+    )
   }
 
   const system = `당신은 삼일PwC의 AX(AI Transformation) 컨설턴트입니다.
@@ -150,6 +189,8 @@ export async function POST(req: Request) {
 
 ## 분석 지침
 - 인터뷰에 실제로 등장한 부서·업무만 분석하세요. 없는 내용을 지어내지 마세요.
+- 각 인터뷰 자료에는 갑지(부서·대상자·일시·방식)가 붙어 있습니다. 부서명·대상자·일시는 갑지 정보를 그대로 사용하세요.
+- 갑지의 부서와 원문에 등장하는 다른 부서 이야기가 섞여 있으면, 실제 업무 주체 부서 기준으로 분류하세요.
 - 부서 → 프로세스(업무 단위) → Pain Point 계층으로 구조화하세요.
 - 각 Pain Point에는 근거가 되는 인터뷰 원문 발언을 quote로 인용하세요 (원문에 있는 표현 그대로).
 - severity: 업무 중단·오류·리스크가 큰 것은 '상', 비효율 중심은 '중', 개선 여지 수준은 '하'.
@@ -161,17 +202,26 @@ export async function POST(req: Request) {
 ${catalogForPrompt()}`
 
   const content: Anthropic.ContentBlockParam[] = []
-  for (const d of docs) {
-    if (d.kind === "pdf" && d.base64) {
-      content.push({
-        type: "document",
-        source: { type: "base64", media_type: "application/pdf", data: d.base64 },
-      })
-    } else if (d.text) {
-      content.push({ type: "text", text: `[파일: ${d.name}]\n${d.text.slice(0, 120_000)}` })
+  for (const s of withContent) {
+    const header = s.meta.department
+      ? `[인터뷰 갑지] 부서: ${s.meta.department} / 대상자: ${s.meta.interviewees || "미기재"} / 일시: ${s.meta.date || "미기재"} / 방식: ${s.meta.method || "미기재"}`
+      : `[인터뷰 갑지] 부서 미지정 자료 — 원문에서 부서를 파악하세요.`
+    content.push({ type: "text", text: header })
+    for (const d of s.docs) {
+      if (d.kind === "pdf" && d.base64) {
+        content.push({
+          type: "document",
+          source: { type: "base64", media_type: "application/pdf", data: d.base64 },
+        })
+      } else if (d.text) {
+        content.push({ type: "text", text: `[파일: ${d.name}]\n${d.text.slice(0, 120_000)}` })
+      }
     }
   }
-  content.push({ type: "text", text: "위 인터뷰 기록을 분석하여 부서별·프로세스별 Pain Point와 매칭 솔루션을 도출해 주세요." })
+  content.push({
+    type: "text",
+    text: "위 인터뷰 기록을 분석하여 부서별·프로세스별 Pain Point와 매칭 솔루션을 도출해 주세요.",
+  })
 
   try {
     const client = new Anthropic()
@@ -195,9 +245,17 @@ ${catalogForPrompt()}`
 
     const parsed = JSON.parse(text) as Omit<InterviewAnalysis, "analyzedAt" | "source" | "sourceFiles">
 
-    // 후처리: 유효하지 않은 솔루션 id 제거 + painpoint id 부여
+    // 후처리: 유효하지 않은 솔루션 id 제거 + painpoint id 부여 + 갑지 메타 보정
     let seq = 0
     for (const dept of parsed.departments) {
+      const metaMatch = withContent.find(
+        (s) => s.meta.department && dept.name.replace(/\s/g, "").includes(s.meta.department.replace(/\s/g, "")),
+      )?.meta
+      if (metaMatch) {
+        dept.interviewees = dept.interviewees || metaMatch.interviewees || ""
+        dept.interviewDate = dept.interviewDate || metaMatch.date || ""
+        dept.method = dept.method || metaMatch.method || ""
+      }
       for (const proc of dept.processes) {
         for (const pp of proc.painPoints) {
           pp.solutionIds = (pp.solutionIds ?? []).filter((id) => VALID_SOLUTION_IDS.has(id))
@@ -208,11 +266,14 @@ ${catalogForPrompt()}`
       }
     }
 
+    const sourceFiles = withContent.flatMap((s) =>
+      s.docs.map((d) => (s.meta.department ? `[${s.meta.department}] ${d.name}` : d.name)),
+    )
     const analysis: InterviewAnalysis = {
       ...parsed,
       analyzedAt: new Date().toISOString(),
       source: "llm",
-      sourceFiles: docs.map((d) => d.name),
+      sourceFiles,
     }
     return Response.json({ analysis })
   } catch (e) {
