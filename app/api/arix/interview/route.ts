@@ -1,7 +1,7 @@
 /**
  * ARIX — 현업 인터뷰 Pain Point 청취·분석 API
  *
- * 부서별 인터뷰 갑지(대상자·일시·방식)와 함께 인터뷰 자료(txt/md/docx/pdf 또는
+ * 부서별 인터뷰 개요(대상자·일시·방식)와 함께 인터뷰 자료(txt/md/docx/pdf 또는
  * 붙여넣은 원문)를 받아, Claude가 부서별·프로세스별 Pain Point를 추출하고
  * 솔루션 카탈로그에 매칭한 구조화 결과(InterviewAnalysis)를 반환한다.
  *
@@ -57,10 +57,10 @@ const ANALYSIS_FORMAT = {
         items: {
           type: "object",
           properties: {
-            name: { type: "string", description: "부서명 (예: 영업관리, SCM, 회계, 법무). 갑지에 부서명이 주어졌으면 그대로 사용" },
-            interviewees: { type: "string", description: "인터뷰 대상자 (갑지 정보 그대로. 없으면 인터뷰 원문에서 파악, 그래도 없으면 빈 문자열)" },
-            interviewDate: { type: "string", description: "인터뷰 일시 (갑지 정보 그대로. 없으면 빈 문자열)" },
-            method: { type: "string", description: "인터뷰 방식 (대면/화상/서면/전화. 갑지 정보 그대로. 없으면 빈 문자열)" },
+            name: { type: "string", description: "부서명 (예: 영업관리, SCM, 회계, 법무). 인터뷰 개요에 부서명이 주어졌으면 그대로 사용" },
+            interviewees: { type: "string", description: "인터뷰 대상자 (개요 정보 그대로. 없으면 인터뷰 원문에서 파악, 그래도 없으면 빈 문자열)" },
+            interviewDate: { type: "string", description: "인터뷰 일시 (개요 정보 그대로. 없으면 빈 문자열)" },
+            method: { type: "string", description: "인터뷰 방식 (대면/화상/서면/전화. 개요 정보 그대로. 없으면 빈 문자열)" },
             summary: { type: "string", description: "부서 현황 요약 1~2문장" },
             processes: {
               type: "array",
@@ -135,7 +135,7 @@ export async function POST(req: Request) {
   try {
     const form = await req.formData()
 
-    // 갑지(세션) 기반 입력
+    // 개요(세션) 기반 입력
     const rawSessions = form.get("sessions")
     if (typeof rawSessions === "string" && rawSessions.trim()) {
       const metas = JSON.parse(rawSessions) as InterviewSessionMeta[]
@@ -189,8 +189,8 @@ export async function POST(req: Request) {
 
 ## 분석 지침
 - 인터뷰에 실제로 등장한 부서·업무만 분석하세요. 없는 내용을 지어내지 마세요.
-- 각 인터뷰 자료에는 갑지(부서·대상자·일시·방식)가 붙어 있습니다. 부서명·대상자·일시는 갑지 정보를 그대로 사용하세요.
-- 갑지의 부서와 원문에 등장하는 다른 부서 이야기가 섞여 있으면, 실제 업무 주체 부서 기준으로 분류하세요.
+- 각 인터뷰 자료에는 인터뷰 개요(부서·대상자·일시·방식)가 붙어 있습니다. 부서명·대상자·일시는 개요 정보를 그대로 사용하세요.
+- 개요의 부서와 원문에 등장하는 다른 부서 이야기가 섞여 있으면, 실제 업무 주체 부서 기준으로 분류하세요.
 - 부서 → 프로세스(업무 단위) → Pain Point 계층으로 구조화하세요.
 - 각 Pain Point에는 근거가 되는 인터뷰 원문 발언을 quote로 인용하세요 (원문에 있는 표현 그대로).
 - severity: 업무 중단·오류·리스크가 큰 것은 '상', 비효율 중심은 '중', 개선 여지 수준은 '하'.
@@ -204,8 +204,8 @@ ${catalogForPrompt()}`
   const content: Anthropic.ContentBlockParam[] = []
   for (const s of withContent) {
     const header = s.meta.department
-      ? `[인터뷰 갑지] 부서: ${s.meta.department} / 대상자: ${s.meta.interviewees || "미기재"} / 일시: ${s.meta.date || "미기재"} / 방식: ${s.meta.method || "미기재"}`
-      : `[인터뷰 갑지] 부서 미지정 자료 — 원문에서 부서를 파악하세요.`
+      ? `[인터뷰 개요] 부서: ${s.meta.department} / 대상자: ${s.meta.interviewees || "미기재"} / 일시: ${s.meta.date || "미기재"} / 방식: ${s.meta.method || "미기재"}`
+      : `[인터뷰 개요] 부서 미지정 자료 — 원문에서 부서를 파악하세요.`
     content.push({ type: "text", text: header })
     for (const d of s.docs) {
       if (d.kind === "pdf" && d.base64) {
@@ -245,7 +245,7 @@ ${catalogForPrompt()}`
 
     const parsed = JSON.parse(text) as Omit<InterviewAnalysis, "analyzedAt" | "source" | "sourceFiles">
 
-    // 후처리: 유효하지 않은 솔루션 id 제거 + painpoint id 부여 + 갑지 메타 보정
+    // 후처리: 유효하지 않은 솔루션 id 제거 + painpoint id 부여 + 개요 메타 보정
     let seq = 0
     for (const dept of parsed.departments) {
       const metaMatch = withContent.find(

@@ -76,7 +76,7 @@ export interface AssessmentResult {
 
 /** ─── 인터뷰 Pain Point 청취 ─── */
 
-/** 인터뷰 갑지(개요) 항목 — 부서별 인터뷰 등록 정보 */
+/** 인터뷰 개요 항목 — 부서별 인터뷰 등록 정보 */
 export interface InterviewSessionMeta {
   id: string
   /** 인터뷰 대상 부서 */
@@ -121,11 +121,11 @@ export interface DepartmentAnalysis {
   name: string
   summary: string
   processes: ProcessAnalysis[]
-  /** 인터뷰 대상자 (갑지 정보) */
+  /** 인터뷰 대상자 (인터뷰 개요 정보) */
   interviewees?: string
-  /** 인터뷰 일시 (갑지 정보) */
+  /** 인터뷰 일시 (인터뷰 개요 정보) */
   interviewDate?: string
-  /** 인터뷰 방식 (갑지 정보) */
+  /** 인터뷰 방식 (인터뷰 개요 정보) */
   method?: string
 }
 

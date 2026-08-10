@@ -3,7 +3,7 @@
 /**
  * ARIX — 현업 Pain Point 청취
  *
- * ① 인터뷰 갑지: 부서별 인터뷰 대상자·일시·방식과 자료(파일/텍스트)를 등록
+ * ① 인터뷰 개요: 부서별 인터뷰 대상자·일시·방식과 자료(파일/텍스트)를 등록
  * ② AI 분석: 등록된 인터뷰 전체를 일괄 분석해 부서별·프로세스별 Pain Point 도출
  * ③ 결과: 부서 카드 → 프로세스를 클릭하면 상세 페이지로 진입
  */
@@ -13,9 +13,12 @@ import {
   ArrowRight,
   Building2,
   CalendarClock,
+  ChartPie,
   ChevronRight,
+  ClipboardList,
   FileText,
   FileUp,
+  ListChecks,
   Loader2,
   Plus,
   Sparkles,
@@ -166,6 +169,8 @@ export default function InterviewPage() {
     return { departments: analysis.departments.length, processes, pains, high, solutions: solutions.size }
   }, [analysis])
 
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -176,12 +181,51 @@ export default function InterviewPage() {
         </p>
       </div>
 
-      {/* ① 인터뷰 갑지 */}
-      <Card>
+      {/* 섹션 내비게이터 */}
+      <nav className="sticky top-[49px] z-30 -mx-4 border-b border-border bg-background/95 px-4 py-2 backdrop-blur md:-mx-6 md:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => scrollTo("iv-overview")}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          >
+            <ClipboardList className="size-3.5" /> 인터뷰 개요
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollTo("iv-results")}
+            disabled={!analysis}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+          >
+            <ListChecks className="size-3.5" /> 분석 결과
+          </button>
+          {analysis?.departments.map((d, di) => (
+            <button
+              key={d.name}
+              type="button"
+              onClick={() => scrollTo(`iv-dept-${di}`)}
+              className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            >
+              {d.name}
+            </button>
+          ))}
+          {analysis && (
+            <Link
+              href="/arix/interview/summary"
+              className="ml-auto flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              <ChartPie className="size-3.5" /> 분석 Summary 보기
+            </Link>
+          )}
+        </div>
+      </nav>
+
+      {/* ① 인터뷰 개요 */}
+      <Card id="iv-overview" className="scroll-mt-28">
         <CardContent className="flex flex-col gap-4 p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold">인터뷰 개요 (갑지)</h2>
+              <h2 className="text-base font-bold">인터뷰 개요</h2>
               <p className="text-xs text-muted-foreground">부서별 인터뷰 대상자·일시·자료를 등록하세요.</p>
             </div>
             <div className="flex gap-2">
@@ -356,7 +400,7 @@ export default function InterviewPage() {
               </div>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" onClick={addSession}>
-                  <Plus className="size-4" /> 갑지에 등록
+                  <Plus className="size-4" /> 개요에 등록
                 </Button>
                 <Button
                   size="sm"
@@ -400,7 +444,7 @@ export default function InterviewPage() {
 
       {/* ③ 분석 결과 */}
       {analysis && stats && (
-        <div className="flex flex-col gap-4">
+        <div id="iv-results" className="flex scroll-mt-28 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-bold">Pain Point 분석 결과</h2>
             <Badge variant={analysis.source === "llm" ? "default" : "outline"}>
@@ -451,7 +495,7 @@ export default function InterviewPage() {
 
           {/* 부서 카드 → 프로세스 클릭 시 상세 진입 */}
           {analysis.departments.map((dept, di) => (
-            <Card key={dept.name}>
+            <Card key={dept.name} id={`iv-dept-${di}`} className="scroll-mt-28">
               <CardContent className="flex flex-col gap-4 p-5">
                 <div className="flex flex-col gap-2 border-b border-border pb-3 md:flex-row md:items-start md:justify-between">
                   <div className="flex items-start gap-3">

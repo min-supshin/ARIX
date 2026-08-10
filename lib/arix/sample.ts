@@ -6,7 +6,7 @@
  */
 import type { InterviewAnalysis, InterviewSessionMeta } from "./types"
 
-/** 데모용 인터뷰 갑지 (부서별 인터뷰 대상자·일시) */
+/** 데모용 인터뷰 개요 (부서별 인터뷰 대상자·일시) */
 export const SAMPLE_SESSIONS: InterviewSessionMeta[] = [
   {
     id: "smpl-sales",

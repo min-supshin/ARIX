@@ -81,7 +81,7 @@ export default function ProcessDetailPage() {
         <span className="font-bold text-primary">{proc.name}</span>
       </nav>
 
-      {/* 프로세스 헤더 (갑지 정보 포함) */}
+      {/* 프로세스 헤더 (인터뷰 개요 정보 포함) */}
       <Card>
         <CardContent className="flex flex-col gap-3 p-5 md:p-6">
           <div className="flex flex-wrap items-center gap-2">
